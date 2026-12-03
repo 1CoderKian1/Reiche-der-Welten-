@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Reiche der Welt – Strategiespiel</title>
+<style>
+:root{--bg:#101b25;--panel:#1b2b38;--gold:#f3c969;--text:#f4f1e8;--muted:#a9bac5}
+*{box-sizing:border-box} body{margin:0;background:linear-gradient(160deg,#142c3a,#101820 65%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:14px 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:21px;margin:0;color:var(--gold)} .sub{font-size:11px;color:var(--muted)}
+main{max-width:900px;margin:auto;padding:8px 12px 24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:8px 0}
+.stat,.panel{background:#1b2b38;border:1px solid #38505d;border-radius:13px;padding:10px}
+.stat b{display:block;font-size:18px;color:var(--gold)}.stat span{font-size:11px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:1.35fr .85fr;gap:10px}
+.mapwrap{background:#172733;border:1px solid #38505d;border-radius:15px;padding:10px;overflow:hidden}
+.maphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px}
+#map{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;touch-action:manipulation;transform:perspective(900px) rotateX(18deg);transform-origin:top center;padding:3px 2px 12px}
+.tile{aspect-ratio:1;border:1px solid #ffffff35;border-bottom:6px solid #0005;border-radius:7px;display:flex;align-items:center;justify-content:center;position:relative;font-size:clamp(17px,4.6vw,29px);box-shadow:inset 0 2px 5px #ffffff22,0 5px 5px #0004;cursor:pointer;min-width:0;transform:translateZ(0)}
+.tile small{position:absolute;bottom:2px;right:4px;font-size:8px;color:#fff;text-shadow:0 1px 2px #000}
+.tile.selected{outline:3px solid #ffe08a;outline-offset:1px}
+.tile.citytile{font-size:clamp(20px,5.5vw,34px);background-image:linear-gradient(145deg,#ffffff35,#00000035);border-bottom-width:9px}
+.cityscene{display:flex;flex-direction:column;align-items:center;line-height:1;text-shadow:0 2px 3px #0008}
+.cityscene b{font-size:1em}.cityscene i{font-style:normal;font-size:.48em;letter-spacing:-2px;margin-top:1px}
+.tile.enemy{border:2px solid #e8756e;border-bottom-width:8px}
+.tile .unitmark{position:absolute;left:3px;top:1px;font-size:11px;text-shadow:0 1px 3px #000}
+.combat-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
+.combat-actions button{font-size:12px;padding:9px 5px}
+#buildingChoice,#researchChoice{font-size:12px;padding:9px}
+#buildinginfo,#researchinfo{min-height:45px}
+
+.architecture{font-size:22px;margin-right:5px}
+.nationgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+.tile.owned{border:2px solid #f4d16e}
+.tile:disabled{opacity:1}
+.side{display:flex;flex-direction:column;gap:9px}
+.panel h2{font-size:15px;margin:0 0 7px;color:var(--gold)}
+.panel p{font-size:12px;line-height:1.45;color:#d5e0e5;margin:5px 0}
+button,select{font:inherit;border:1px solid #617986;border-radius:10px;padding:10px;background:#294353;color:white}
+button{cursor:pointer}button:active{transform:scale(.98)}button.primary{background:#b68135;border-color:#e4bd70;color:#151c20;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.actions button{font-size:12px;padding:9px 5px}
+.wide{width:100%;margin-top:7px}
+.log{max-height:120px;overflow:auto;font-size:11px;color:var(--muted);line-height:1.5}
+.nation{display:flex;gap:8px;align-items:center;font-size:12px;margin:6px 0}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+footer{text-align:center;color:#8da2ae;font-size:10px;margin:14px}
+.overlay{position:fixed;inset:0;background:#071018eF;display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.modal{max-width:420px;width:100%;background:#1b2b38;border:1px solid #647c87;border-radius:18px;padding:20px;box-shadow:0 20px 70px #0009}
+.modal h2{color:var(--gold);margin-top:0}.modal p{color:#d5e0e5;font-size:14px;line-height:1.5}
+.modal select{width:100%;margin:7px 0 12px}
+@media(max-width:650px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side .panel:last-child{grid-column:1/-1}.stats{gap:5px}.stat{padding:8px 6px}.stat b{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div><h1>🌍 Reiche der Welt</h1><div class="sub">Ein kleines Zivilisations-Strategiespiel</div></div><div class="sub" id="turnlabel">Runde 1</div></header>
+<main>
+<div class="stats">
+ <div class="stat"><b id="food">8</b><span>🌾 Nahrung</span></div>
+ <div class="stat"><b id="wood">6</b><span>🪵 Holz</span></div>
+ <div class="stat"><b id="stone">4</b><span>🪨 Stein</span></div>
+ <div class="stat"><b id="gold">10</b><span>🪙 Gold</span></div>
+ <div class="stat"><b id="science">0</b><span>🔬 Wissen</span></div>
+</div>
+<div class="layout">
+ <section class="mapwrap">
+  <div class="maphead"><b>Dein Reich</b><span class="sub">Tippe ein Feld an</span></div>
+  <div id="map"></div>
+  <p class="sub">🌲 Wald · 🌾 Ebene · ⛰️ Hügel · 🌊 Wasser · 🏜️ Wüste · ❄️ Schnee · 🏛️ Stadt · 🔴 fremde Stadt</p><p class="sub">Eine größere Welt mit verschiedenen Landschaften und Nachbarreichen.</p>
+ </section>
+ <aside class="side">
+  <section class="panel"><h2>🏛️ Ausgewähltes Feld</h2><div id="tileinfo"><p>Wähle ein Feld auf der Karte.</p></div><div class="actions">
+   <button id="claim" class="primary">Gebiet beanspruchen</button>
+   <button id="build">Stadt gründen</button>
+   <button id="farm">Farm bauen</button>
+   <button id="lumber">Holzlager bauen</button>
+  </div></section>
+  <section class="panel"><h2>⚔️ Helden &amp; Truppen</h2><div id="army"></div><div class="combat-actions"><button id="recruit" class="primary">Rekrutieren</button><button id="attack">Angreifen</button></div><p class="sub">Kämpfe sind rundenbasiert und ohne brutale Darstellungen.</p></section>
+  <section class="panel"><h2>🏗️ Stadtentwicklung</h2><div id="buildinginfo"><p>Wähle deine Hauptstadt oder eine eigene Stadt.</p></div>
+   <select id="buildingChoice" class="wide">
+    <option value="library">📚 Bibliothek</option><option value="barracks">⚔️ Kaserne</option><option value="market">🪙 Markt</option><option value="temple">✨ Tempel</option><option value="workshop">🔨 Werkstatt</option><option value="harbor">⚓ Hafen</option>
+   </select>
+   <button id="buildCity" class="primary wide">Gebäude bauen / upgraden</button>
+  </section>
+  <section class="panel"><h2>🔬 Forschung</h2><div id="researchinfo"></div>
+   <select id="researchChoice" class="wide"><option value="agriculture">🌱 Landwirtschaft</option><option value="masonry">🧱 Baukunst</option><option value="tactics">🛡️ Taktik</option><option value="navigation">🧭 Navigation</option></select>
+   <button id="researchBtn" class="primary wide">Technologie erforschen</button>
+  </section>
+  <section class="panel"><h2>👑 Dein Reich</h2><div id="empire"></div><button class="primary wide" id="end">Runde beenden →</button></section>
+  <section class="panel"><h2>📜 Chronik</h2><div class="log" id="log">Dein Volk hat eine neue Heimat gefunden.</div></section>
+ </aside>
+</div>
+<footer>Strategie, Ausbau, Forschung und Entdecken – deine Zivilisation wächst mit jeder Runde.</footer>
+</main>
+<div class="overlay" id="start">
+ <div class="modal">
+  <h2>🌅 Ein neues Zeitalter beginnt</h2>
+  <p>Wähle dein Volk. Erkunde die Umgebung, sichere neue Gebiete und baue eine blühende Zivilisation auf.</p>
+  <label for="nation">Deine Nation</label>
+  <select id="nation">
+   <option value="Römer">🏛️ Römer – +1 Gold pro Runde</option>
+   <option value="Ägypter">🐪 Ägypter – +1 Nahrung pro Runde</option>
+   <option value="Nordbund">🛡️ Nordbund – +1 Holz pro Runde</option>
+   <option value="Maya">🌞 Maya – +1 Stein pro Runde</option>
+   <option value="Griechen">🏛️ Griechen – +1 Gold pro Runde</option>
+   <option value="Japaner">🏯 Japaner – +1 Nahrung pro Runde</option>
+   <option value="Chinesen">🐉 Chinesen – +1 Holz pro Runde</option>
+   <option value="Perser">🦁 Perser – +1 Gold pro Runde</option>
+   <option value="Kelten">🍀 Kelten – +1 Holz pro Runde</option>
+   <option value="Inder">🐘 Inder – +1 Nahrung pro Runde</option>
+   <option value="Azteken">🦅 Azteken – +1 Stein pro Runde</option>
+   <option value="Osmanen">🌙 Osmanen – +1 Gold pro Runde</option>
+   <option value="Mongolen">🐎 Mongolen – +1 Nahrung pro Runde</option>
+  </select>
+  <button class="primary wide" id="begin">Reise beginnen</button>
+ </div>
+</div>
+<script>
+const terrains=[
+ {name:"Wiese",emoji:"🌾",color:"#6b9b57",food:2,wood:0,stone:0},
+ {name:"Wald",emoji:"🌲",color:"#326c50",food:0,wood:2,stone:0},
+ {name:"Hügel",emoji:"⛰️",color:"#8c8060",food:0,wood:0,stone:2},
+ {name:"See",emoji:"🌊",color:"#397da0",food:0,wood:0,stone:0,water:true},
+ {name:"Fruchtbares Land",emoji:"🌻",color:"#9aaa4d",food:3,wood:0,stone:0},
+ {name:"Wüste",emoji:"🏜️",color:"#c5a15e",food:0,wood:0,stone:1},
+ {name:"Schneegebirge",emoji:"❄️",color:"#a9c5d0",food:0,wood:1,stone:1}
+];
+const W=9,H=7;
+let tiles=[],selected=0,turn=1,resources={food:8,wood:6,stone:4,gold:10,science:0},nation="Römer",cities=0,pop=1,claimed=1,army=[],rivals=[],researchDone=[],cityBuildings={};
+const nations={
+ "Römer":{bonus:"gold",city:"🏟️",wonder:"Kolosseum",wonderIcon:"🏟️",color:"#b87943",style:"Römische Ziegel, Säulen und Arenen"},
+ "Ägypter":{bonus:"food",city:"🔺",wonder:"Große Pyramide",wonderIcon:"🔺",color:"#c7a34e",style:"Sandstein, Obelisken und Pyramiden"},
+ "Nordbund":{bonus:"wood",city:"🛖",wonder:"Große Langhalle",wonderIcon:"🛖",color:"#7696a2",style:"Holzhallen und nordische Dächer"},
+ "Maya":{bonus:"stone",city:"🛕",wonder:"Stufenpyramide",wonderIcon:"🛕",color:"#57936d",style:"Stufenpyramiden und steinerne Tempel"},
+ "Griechen":{bonus:"gold",city:"🏛️",wonder:"Akropolis",wonderIcon:"🏛️",color:"#8da9c5",style:"Marmor, Säulen und Tempel"},
+ "Japaner":{bonus:"food",city:"🏯",wonder:"Burg Himeji",wonderIcon:"🏯",color:"#c87878",style:"Holzburgen, Pagodendächer und Gärten"},
+ "Chinesen":{bonus:"wood",city:"🏮",wonder:"Große Pagode",wonderIcon:"🏯",color:"#c64e42",style:"Rote Tore, geschwungene Dächer und Pagoden"},
+ "Perser":{bonus:"gold",city:"🕌",wonder:"Königlicher Palast",wonderIcon:"🏰",color:"#65a5a0",style:"Prunkvolle Paläste und große Toranlagen"},
+ "Kelten":{bonus:"wood",city:"🛖",wonder:"Heiliger Hain",wonderIcon:"🌳",color:"#6b9b57",style:"Rundhäuser, Holzpalisaden und Hügelfestungen"},
+ "Inder":{bonus:"food",city:"🛕",wonder:"Tempelanlage",wonderIcon:"🛕",color:"#d28a43",style:"Verzierte Tempeltürme und Innenhöfe"},
+ "Azteken":{bonus:"stone",city:"🛕",wonder:"Sonnentempel",wonderIcon:"🌞",color:"#6d9a83",style:"Hohe Stufenpyramiden und Zeremonialplätze"},
+ "Osmanen":{bonus:"gold",city:"🕌",wonder:"Große Kuppelmoschee",wonderIcon:"🕌",color:"#7d9d89",style:"Kuppeln, Innenhöfe und schlanke Minarette"},
+ "Mongolen":{bonus:"food",city:"⛺",wonder:"Königliches Ordu",wonderIcon:"⛺",color:"#b39a69",style:"Große Jurtenlager und mobile Hofanlagen",unit:"Himmelsreiter",unitIcon:"🐎",power:5,unitDesc:"Schneller Reiter, der gegnerische Verteidigung geschickt umgeht"},
+ "Ägypter":{bonus:"food",city:"🔺",wonder:"Große Pyramide",wonderIcon:"🔺",color:"#c7a34e",style:"Sandstein, Obelisken und Pyramiden",unit:"Sonnenwächter",unitIcon:"☀️",power:5,unitDesc:"Mystischer Wächter, dessen Sonnenschild das Reich schützt"},
+ "Römer":{bonus:"gold",city:"🏟️",wonder:"Kolosseum",wonderIcon:"🏟️",color:"#b87943",style:"Römische Ziegel, Säulen und Arenen",unit:"Adlerlegionär",unitIcon:"🦅",power:5,unitDesc:"Disziplinierter Schildträger mit Adlerstandarte"},
+ "Nordbund":{bonus:"wood",city:"🛖",wonder:"Große Langhalle",wonderIcon:"🛖",color:"#7696a2",style:"Holzhallen und nordische Dächer",unit:"Runenwächter",unitIcon:"🪄",power:5,unitDesc:"Hüter alter Runen mit schützendem Zauber"},
+ "Maya":{bonus:"stone",city:"🛕",wonder:"Stufenpyramide",wonderIcon:"🛕",color:"#57936d",style:"Stufenpyramiden und steinerne Tempel",unit:"Jaguarhüter",unitIcon:"🐆",power:5,unitDesc:"Wendiger Dschungelwächter mit Tarnmantel"},
+ "Griechen":{bonus:"gold",city:"🏛️",wonder:"Akropolis",wonderIcon:"🏛️",color:"#8da9c5",style:"Marmor, Säulen und Tempel",unit:"Pegasosreiter",unitIcon:"🪽",power:5,unitDesc:"Legendärer Flieger, der Hindernisse überwindet"},
+ "Japaner":{bonus:"food",city:"🏯",wonder:"Burg Himeji",wonderIcon:"🏯",color:"#c87878",style:"Holzburgen, Pagodendächer und Gärten",unit:"Kirschblütenwächter",unitIcon:"🌸",power:5,unitDesc:"Ruhiger Wächter mit einem schützenden Blütenwirbel"},
+ "Chinesen":{bonus:"wood",city:"🏮",wonder:"Große Pagode",wonderIcon:"🏯",color:"#c64e42",style:"Rote Tore, geschwungene Dächer und Pagoden",unit:"Drachenhüter",unitIcon:"🐉",power:5,unitDesc:"Weiser Hüter mit einer magischen Drachen-Aura"},
+ "Perser":{bonus:"gold",city:"🕌",wonder:"Königlicher Palast",wonderIcon:"🏰",color:"#65a5a0",style:"Prunkvolle Paläste und große Toranlagen",unit:"Greifenwächter",unitIcon:"🦁",power:5,unitDesc:"Mutiger Wächter mit dem Segen eines Greifen"},
+ "Kelten":{bonus:"wood",city:"🛖",wonder:"Heiliger Hain",wonderIcon:"🌳",color:"#6b9b57",style:"Rundhäuser, Holzpalisaden und Hügelfestungen",unit:"Druidenhüter",unitIcon:"🌿",power:5,unitDesc:"Naturkundige Einheit, die Verbündete stärkt"},
+ "Inder":{bonus:"food",city:"🛕",wonder:"Tempelanlage",wonderIcon:"🛕",color:"#d28a43",style:"Verzierte Tempeltürme und Innenhöfe",unit:"Sternenelefant",unitIcon:"🐘",power:6,unitDesc:"Majestätischer Elefant mit leuchtendem Sternenschutz"},
+ "Azteken":{bonus:"stone",city:"🛕",wonder:"Sonnentempel",wonderIcon:"🌞",color:"#6d9a83",style:"Hohe Stufenpyramiden und Zeremonialplätze",unit:"Quetzalwächter",unitIcon:"🪶",power:5,unitDesc:"Gefiederter Tempelwächter mit Windmagie"},
+ "Osmanen":{bonus:"gold",city:"🕌",wonder:"Große Kuppelmoschee",wonderIcon:"🕌",color:"#7d9d89",style:"Kuppeln, Innenhöfe und schlanke Minarette",unit:"Mondsichelhüter",unitIcon:"🌙",power:5,unitDesc:"Wächter mit einem leuchtenden Schutzkreis"}
+};
+function makeWorld(){
+ const fixed=[
+  0,1,1,0,2,0,1,5,0,
+  1,0,2,0,1,0,0,5,1,
+  0,1,0,4,0,2,0,1,0,
+  2,0,1,0,0,1,0,2,0,
+  3,0,2,1,0,4,0,1,0,
+  3,0,0,1,6,0,2,0,1,
+  0,1,2,0,1,0,4,1,0
+ ];
+ tiles=fixed.map((n,i)=>({terrain:n,owner:null,city:false,building:null,units:0}));
+ tiles[31].owner="you";tiles[31].city=true;tiles[31].units=0;
+ selected=31;render();
+}
+function setupRivals(){
+ const pool=Object.keys(nations).filter(n=>n!==nation);
+ rivals=[pool[(turn+2)%pool.length],pool[(turn+6)%pool.length]];
+ [7,55].forEach((idx,j)=>{tiles[idx].owner="enemy";tiles[idx].city=true;tiles[idx].rival=rivals[j];tiles[idx].defense=j===0?5:7});
+ army=[];tiles[31].units=0;cities=1;claimed=1;pop=1;turn=1;
+ resources={food:8,wood:8,stone:6,gold:12,science:0};researchDone=[];cityBuildings={};
+}
+function cityArt(n){const data=nations[n]||nations[nation];return `<span class="cityscene"><b>${data.city}</b><i>▰ ▰ ▰</i></span>`}
+
+function render(){
+ const map=document.getElementById("map");map.innerHTML="";
+ tiles.forEach((t,i)=>{
+  const d=document.createElement("button");d.className="tile"+(i===selected?" selected":"")+(t.owner==="you"?" owned":"")+(t.owner==="enemy"?" enemy":"")+(t.city?" citytile":"");
+  const ownerNation=t.owner==="enemy"?t.rival:nation;
+  d.style.background=t.city?`linear-gradient(145deg,${nations[ownerNation].color},#4b4137)`:t.owner==="you"?"linear-gradient(145deg,#d0a64f,#8d682d)":terrains[t.terrain].color;
+  const marks=t.city&&t.owner==="you"?Object.entries(cityBuildings[String(i)]||{}).map(([k,v])=>({library:"📚",barracks:"⚔️",market:"🪙",temple:"✨",workshop:"🔨",harbor:"⚓"}[k])).slice(0,3).join(""):"";
+  d.innerHTML=(t.city?cityArt(ownerNation):t.building==="farm"?"🚜":t.building==="lumber"?"🪵":terrains[t.terrain].emoji)+(marks?`<span class="unitmark">${marks}</span>`:"")+(t.units?`<span class="unitmark">⚔️${t.units}</span>`:"");
+  d.setAttribute("aria-label",t.city?`${ownerNation} Stadt`:terrains[t.terrain].name);d.onclick=()=>{selected=i;render()};map.appendChild(d);
+ });
+ document.getElementById("food").textContent=resources.food;document.getElementById("wood").textContent=resources.wood;document.getElementById("stone").textContent=resources.stone;document.getElementById("gold").textContent=resources.gold;document.getElementById("science").textContent=resources.science;
+ document.getElementById("turnlabel").textContent="Runde "+turn;
+ const t=tiles[selected],owned=t.owner==="you",near=neighbors(selected).some(i=>tiles[i].owner==="you");
+ const enemy=t.owner==="enemy";
+ document.getElementById("tileinfo").innerHTML=`<p><b>${t.city?(enemy?"🏰 Stadt von "+t.rival:"🏛️ Deine Stadt"):terrains[t.terrain].emoji+" "+terrains[t.terrain].name}</b></p><p>${enemy?`Verteidigung: ${t.defense} · Fremdes Reich`:t.city?"Deine Hauptstadt":t.building==="farm"?"Farm":t.building==="lumber"?"Holzlager":owned?"Teil deines Reiches":near?"Angrenzendes Gebiet":"Noch unerforscht"}</p><p>Ertrag: 🌾 ${terrains[t.terrain].food} · 🪵 ${terrains[t.terrain].wood} · 🪨 ${terrains[t.terrain].stone}</p>`;
+ document.getElementById("army").innerHTML=`<p><b>${nations[nation].unitIcon} ${nations[nation].unit}</b></p><p>${nations[nation].unitDesc}</p><p>Stärke: ${nations[nation].power} · Eigene Truppen: ${army.length}</p><p class="sub">Rekrutierung: 2 Holz + 3 Gold</p>`;
+ document.getElementById("recruit").disabled=!owned||resources.wood<2||resources.gold<3;
+ document.getElementById("attack").disabled=!enemy||!neighbors(selected).some(i=>tiles[i].owner==="you"&&tiles[i].units>0);
+ document.getElementById("claim").disabled=owned||!near||t.terrain===3||resources.gold<3;
+ document.getElementById("build").disabled=!owned||t.city||t.terrain===3||resources.wood<4||resources.stone<2;
+ document.getElementById("farm").disabled=!owned||!!t.building||t.city||resources.wood<2||t.terrain===3;
+ document.getElementById("lumber").disabled=!owned||!!t.building||t.city||resources.wood<2||t.terrain===3;
+ const cityKey=String(selected), cityLevel=cityBuildings[cityKey]||{};
+ const buildingNames={library:"Bibliothek",barracks:"Kaserne",market:"Markt",temple:"Tempel",workshop:"Werkstatt",harbor:"Hafen"};
+ const cityHere=owned&&t.city;
+ document.getElementById("buildinginfo").innerHTML=cityHere?`<p><b>${t.city?"Stadtbezirk":"Gebiet"}</b> · Gebäude können bis Stufe 3 verbessert werden.</p>${Object.entries(cityLevel).map(([k,v])=>`<p>${buildingNames[k]} · Stufe ${v}</p>`).join("")||"<p>Noch keine Spezialgebäude gebaut.</p>"}`:"<p>Wähle eine eigene Stadt auf der Karte, um dort Spezialgebäude zu errichten.</p>";
+ document.getElementById("buildCity").disabled=!cityHere;
+ const techNames={agriculture:"Landwirtschaft",masonry:"Baukunst",tactics:"Taktik",navigation:"Navigation"};
+ document.getElementById("researchinfo").innerHTML=`<p>Wissenspunkte: <b>${resources.science}</b></p><p>Erforscht: ${researchDone.map(x=>techNames[x]).join(", ")||"Noch keine Technologien"}</p><p class="sub">Bibliotheken erzeugen Wissen. Jede Technologie kostet 5 Wissen.</p>`;
+ document.getElementById("researchBtn").disabled=researchDone.includes(document.getElementById("researchChoice").value)||resources.science<5;
+ document.getElementById("empire").innerHTML=`<div class="nation"><span class="dot" style="background:${nations[nation].color}"></span><b>${nation}</b></div><p><span class="architecture">${nations[nation].city}</span> Architektur: ${nations[nation].style}</p><p>🏛️ Städte: ${cities}　👥 Bevölkerung: ${pop}</p><p>🗺️ Gebiete: ${claimed}</p><p class="sub">Spezialbonus: +1 ${({food:"Nahrung",wood:"Holz",stone:"Stein",gold:"Gold"})[nations[nation].bonus]} pro Runde</p><p class="sub">Einzigartiges Bauwerk: ${nations[nation].wonderIcon} ${nations[nation].wonder}</p><p><b>Nachbarvölker</b></p>${rivals.map(r=>`<p>${nations[r].city} ${r}</p>`).join("")}`;
+}
+function neighbors(i){let x=i%W,y=Math.floor(i/W),a=[];[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{let X=x+dx,Y=y+dy;if(X>=0&&X<W&&Y>=0&&Y<H)a.push(Y*W+X)});return a}
+function say(s){let l=document.getElementById("log");l.innerHTML=s+"<br>"+l.innerHTML}
+document.getElementById("claim").onclick=()=>{let t=tiles[selected];if(t.owner||!neighbors(selected).some(i=>tiles[i].owner==="you")||t.terrain===3||resources.gold<3)return;resources.gold-=3;t.owner="you";claimed++;say("Du hast ein neues Gebiet gesichert.");render()};
+document.getElementById("build").onclick=()=>{let t=tiles[selected];if(t.owner!=="you"||t.city||t.terrain===3||resources.wood<4||resources.stone<2)return;resources.wood-=4;resources.stone-=2;t.city=true;cities++;pop+=2;say("Eine neue Stadt wurde gegründet!");render()};
+document.getElementById("farm").onclick=()=>{let t=tiles[selected];if(t.owner!=="you"||t.building||t.city||resources.wood<2)return;resources.wood-=2;t.building="farm";say("Eine Farm steigert deine Nahrung.");render()};
+document.getElementById("lumber").onclick=()=>{let t=tiles[selected];if(t.owner!=="you"||t.building||t.city||resources.wood<2)return;resources.wood-=2;t.building="lumber";say("Ein Holzlager steigert deinen Holzvorrat.");render()};
+const buildingData={
+ library:{name:"Bibliothek",cost:{wood:3,stone:2,gold:2},effect:"Erzeugt +2 Wissen pro Runde und Stufe."},
+ barracks:{name:"Kaserne",cost:{wood:3,stone:2,gold:3},effect:"Erhöht die Stärke deiner Spezialeinheiten um +1 pro Stufe."},
+ market:{name:"Markt",cost:{wood:2,stone:1,gold:1},effect:"Erzeugt +3 Gold pro Runde und Stufe."},
+ temple:{name:"Tempel",cost:{wood:2,stone:3,gold:2},effect:"Verleiht deiner Armee einen Schutzbonus."},
+ workshop:{name:"Werkstatt",cost:{wood:3,stone:2,gold:2},effect:"Erzeugt +1 Holz und +1 Stein pro Runde und Stufe."},
+ harbor:{name:"Hafen",cost:{wood:4,stone:2,gold:2},effect:"Erzeugt +2 Nahrung und +2 Gold pro Runde und Stufe."}
+};
+function canPay(cost){return Object.entries(cost).every(([k,v])=>resources[k]>=v)}
+function pay(cost){Object.entries(cost).forEach(([k,v])=>resources[k]-=v)}
+document.getElementById("buildCity").onclick=()=>{
+ const t=tiles[selected],key=String(selected),kind=document.getElementById("buildingChoice").value;
+ if(t.owner!=="you"||!t.city)return;
+ const levels=cityBuildings[key]||(cityBuildings[key]={}),level=levels[kind]||0;
+ if(level>=3){say("Dieses Gebäude hat bereits die höchste Stufe.");return}
+ const base=buildingData[kind].cost,scale=level+1,cost={};
+ Object.entries(base).forEach(([k,v])=>cost[k]=v*scale);
+ if(!canPay(cost)){say("Für dieses Gebäude fehlen noch Rohstoffe.");return}
+ pay(cost);levels[kind]=level+1;
+ say(`${buildingData[kind].name} wurde auf Stufe ${level+1} ${level?"verbessert":"gebaut"}! ${buildingData[kind].effect}`);
+ render();
+};
+document.getElementById("researchBtn").onclick=()=>{
+ const tech=document.getElementById("researchChoice").value;
+ if(researchDone.includes(tech)||resources.science<5)return;
+ resources.science-=5;researchDone.push(tech);
+ const names={agriculture:"Landwirtschaft",masonry:"Baukunst",tactics:"Taktik",navigation:"Navigation"};
+ say(`🔬 Neue Technologie erforscht: ${names[tech]}!`);
+ render();
+};
+document.getElementById("recruit").onclick=()=>{
+ if(tiles[selected].owner!=="you"||resources.wood<2||resources.gold<3)return;
+ resources.wood-=2;resources.gold-=3;army.push({name:nations[nation].unit,power:nations[nation].power});
+ tiles[selected].units=(tiles[selected].units||0)+1;
+ say(`${nations[nation].unitIcon} ${nations[nation].unit} schließt sich deinem Reich an.`);render();
+};
+document.getElementById("attack").onclick=()=>{
+ const target=tiles[selected];if(target.owner!=="enemy")return;
+ const source=neighbors(selected).find(i=>tiles[i].owner==="you"&&tiles[i].units>0);
+ if(source===undefined)return;
+ const barracksLevel=Object.values(cityBuildings).reduce((sum,b)=>sum+(b.barracks||0),0);
+ const templeLevel=Object.values(cityBuildings).reduce((sum,b)=>sum+(b.temple||0),0);
+ const tacticBonus=researchDone.includes("tactics")?2:0;
+ const power=tiles[source].units*(nations[nation].power+barracksLevel+tacticBonus+templeLevel);
+ if(power>=target.defense){
+  target.owner="you";target.rival=null;target.defense=0;target.units=0;claimed++;cities++;
+  tiles[source].units=Math.max(0,tiles[source].units-1);
+  say(`🏆 Erfolg! ${nation} hat die Stadt friedlich im Spielvergleich übernommen. Das Gebiet gehört nun dir.`);
+ }else{
+  tiles[source].units=Math.max(0,tiles[source].units-1);
+  target.defense=Math.max(1,target.defense-1);
+  say("⚔️ Die Verteidigung hält stand. Eine Einheit zieht sich zurück; die Stadt bleibt vorerst unabhängig.");
+ }
+ render();
+};
+document.getElementById("end").onclick=()=>{
+ let gain={food:0,wood:0,stone:0,gold:1};
+ tiles.forEach(t=>{if(t.owner==="you"){let z=terrains[t.terrain];gain.food+=z.food;gain.wood+=z.wood;gain.stone+=z.stone;if(t.building==="farm")gain.food+=2;if(t.building==="lumber")gain.wood+=2}});
+ gain[nations[nation].bonus]+=1;gain.food+=cities;
+ Object.values(cityBuildings).forEach(b=>{
+  gain.science+=(b.library||0)*2;
+  gain.gold+=(b.market||0)*3;
+  gain.wood+=(b.workshop||0);
+  gain.stone+=(b.workshop||0);
+  gain.food+=(b.harbor||0)*2;
+  gain.gold+=(b.harbor||0)*2;
+ });
+ if(researchDone.includes("agriculture"))gain.food+=2;
+ if(researchDone.includes("masonry"))gain.stone+=2;
+ Object.keys(gain).forEach(k=>resources[k]+=gain[k]);
+ if(resources.food>=3){resources.food-=2;pop+=cities?1:0}else say("Deine Vorräte sind knapp – sichere mehr Nahrung.");
+ turn++;
+ let aiNotes=[];
+ rivals.forEach(r=>{
+  const ownedEnemy=tiles.map((t,i)=>t.owner==="enemy"&&t.rival===r?i:-1).filter(i=>i>=0);
+  if(ownedEnemy.length<3){
+   const frontier=ownedEnemy.flatMap(i=>neighbors(i)).find(i=>tiles[i].owner===null&&tiles[i].terrain!==3);
+   if(frontier!==undefined){tiles[frontier].owner="enemy";tiles[frontier].rival=r;aiNotes.push(`${r} erweitert sein Gebiet.`)}
+  }
+  if(ownedEnemy.length>=3&&!ownedEnemy.some(i=>tiles[i].city)){
+   const site=ownedEnemy.find(i=>tiles[i].terrain!==3);
+   if(site!==undefined){tiles[site].city=true;tiles[site].defense=4;aiNotes.push(`${r} gründet eine neue Stadt.`)}
+  }
+  if(turn%3===0){
+   const edge=tiles.findIndex((t,i)=>t.owner==="you"&&neighbors(i).some(n=>tiles[n].owner==="enemy"));
+   if(edge>=0&&Math.random()<0.35){
+    const guard=Object.values(cityBuildings).reduce((sum,b)=>sum+(b.temple||0),0);
+    if(guard>0)aiNotes.push(`${r} versucht einen Vorstoß, aber deine Tempelmagie schützt die Grenze.`);
+    else aiNotes.push(`${r} übt Druck auf deine Grenze aus. Verstärke deine Verteidigung!`);
+   }
+  }
+ });
+ say(`Runde ${turn}: Erträge gesammelt (🌾${gain.food}, 🪵${gain.wood}, 🪨${gain.stone}, 🪙${gain.gold}, 🔬${gain.science}).`);
+ aiNotes.forEach(n=>say("🤖 "+n));
+ render();
+};
+document.getElementById("begin").onclick=()=>{nation=document.getElementById("nation").value;setupRivals();document.getElementById("start").style.display="none";say(nation+" haben ihre Reise begonnen. Zwei Nachbarvölker warten auf Begegnungen.");render()};
+makeWorld();
+</script>
+</body></html>
